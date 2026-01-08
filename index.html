@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV参照ツイート生成ツール</title>
+
+<style>
+body {
+  margin: 0;
+  background: #0b0b0b;
+  color: #fff;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+.wrap {
+  max-width: 800px;
+  margin: auto;
+  padding: 16px;
+}
+h1 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.card {
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+textarea {
+  width: 100%;
+  min-height: 140px;
+  background: rgba(255,255,255,.06);
+  color: #fff;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.15);
+  padding: 10px;
+}
+button {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: rgba(0,0,0,.5);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:hover {
+  background: rgba(0,0,0,.7);
+}
+.output {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.small {
+  font-size: 12px;
+  opacity: .7;
+}
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <h1>CSV参照ツイート生成ツール</h1>
+
+  <div class="card">
+    <div class="small">① 過去ツイートCSVを読み込む（text列）</div>
+    <input type="file" id="csv" accept=".csv">
+  </div>
+
+  <div class="card">
+    <button id="generate">ツイート生成</button>
+  </div>
+
+  <div class="card">
+    <div class="small">生成結果</div>
+    <div id="result" class="output"></div>
+    <button id="copy" style="margin-top:10px;">コピー</button>
+  </div>
+</div>
+
+<script>
+/* ================= 固定指示文 ================= */
+const FIXED_INSTRUCTION = {
+・CSVファイルのデータは
+「濡れツイ」という性行為を描写して、それを読んだ女性に「同じことをされたい」と思わせるための文章です。
+
+【濡れツイの要素】
+
+・「濡れツイ」は以下の要素で構成されています。
+
+・男側の動き
+→男が女に対して施す動作のことです。
+
+・女側の反応
+→男から施された動作に対する反応のことです。
+この反応を描写する際は、男側目線で書いてください。
+
+・男側のセリフ
+→女側のセリフ、反応に対するセリフのことです。
+
+・女側のセリフ
+→男側の動きに対するセリフのことです。
+
+・男側の感情
+→女側の反応に対する感情のことです。
+
+また、この要素には組み合わせのルールがあるので以下に示します。
+
+【濡れツイの要素のルール】
+
+・男側の動き→女側の反応or女側のセリフ
+
+・女側の反応→男側の動きor男側のセリフ
+
+・女側の反応→男側の感情
+(後述するルール⑤です)
+
+・男側のセリフ→女側のセリフ
+
+・女側のセリフ→男側のセリフ
+
+また、この「濡れツイ」を書く人間のことを「濡れツイ師」と呼びます。
+
+あなたはプロの濡れツイ師です。
+以下のルールに従って、CSVデータ(濡れツイ)のリライトを1つ作成してください。
+
+ルール①:言葉遣いの偏差値低めにセレクトしてください。(偏差値40でも理解できるレベル)
+
+ルール②:作品としての論理展開が破綻しないようにしてください。
+
+ルール③:文体は【参考文章】に擬態してください。
+
+ルール④:「男側の動作、セリフ描写」と「女側の動作、セリフ描写」は対応させてください。
+対応させる際、句読点で区切る必要はありません。
+
+例:〇〇してて可愛い。
+
+男側のセリフ、女側のセリフも会話として不自然なものは避けてください。
+
+例:「焦らしがいがあるな」などは会話として不自然です。
+
+《その他の避けていただきたいセリフ》
+
+・感じろよ
+
+・感じてみろよ
+
+・ありがとう
+
+・感じてみて
+
+・感じちゃってる
+
+ルール⑤:女側の反応の後には男側の感情(思ったこと)(例:可愛い。好き。など)を添えてください。
+
+対応させる際、句読点で区切る必要はありません。
+
+例:〇〇してて可愛い。
+
+ルール⑥:「俺」などの一人称代名詞は必要ありません。
+
+ルール⑦:言葉尻を変えるだけでは盗作となってしまうので、文章の展開のみ参考にして、体位、動作、セリフなどはオリジナルの表現を用いてください。
+
+ルール⑧:話は「男側の目線」で展開してください。女性の呼称は使用せず、動詞や目的語で主体客体表現の区別をつけてください。
+
+ルール⑨:固有名詞を具体化した動作描写に変更して、再び濡れツイを作成してください。
+
+読み手が動作描写から固有名詞を特定できる状態が理想です。
+
+この着眼点を全ての固有名詞に適応してください。
+
+};
+
+/* ================= CSV読み込み ================= */
+let tweets = [];
+
+document.getElementById('csv').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = reader.result.split(/\r?\n/).slice(1);
+    tweets = lines.map(l => l.replace(/^"|"$/g, '')).filter(Boolean);
+    alert(`CSV読み込み完了：${tweets.length}件`);
+  };
+  reader.readAsText(file, 'utf-8');
+});
+
+/* ================= 生成ロジック ================= */
+function generateTweet() {
+  if (tweets.length === 0) return "CSVを読み込んでください。";
+
+  // ランダムに3つ抽出
+  const samples = tweets.sort(() => 0.5 - Math.random()).slice(0, 3);
+
+  // キーワード抽出（雑だが効く）
+  const keywords = samples
+    .join('')
+    .replace(/[、。]/g,'')
+    .split('')
+    .filter(c => c.length === 1);
+
+  const pick = () => keywords[Math.floor(Math.random() * keywords.length)];
+
+/* ================= UI ================= */
+document.getElementById('generate').onclick = () => {
+  document.getElementById('result').innerText = generateTweet();
+};
+
+document.getElementById('copy').onclick = () => {
+  navigator.clipboard.writeText(document.getElementById('result').innerText);
+  alert('コピーしました');
+};
+</script>
+</body>
+</html>
